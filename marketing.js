@@ -1123,6 +1123,14 @@
           + '<button type="button" class="gx-btn mk-vadd" data-mk-radd="' + esc(id) + '">' + esc(L.add) + '</button>');
   }
 
+  /* The Completed list under a task list: every task with nothing left open, in due order. */
+  function completedTasksHtml(groups, p, ctx) {
+    var done = groups.filter(function (g) { return !g.open; });
+    if (!done.length) return '';
+    return '<div class="mk-phase mk-phase-done">Completed tasks<span>' + done.length + '</span></div>'
+      + done.map(function (g) { return taskHtml(g, p, ctx); }).join('');
+  }
+
   /* The whole section for one program. ctx: { today, canEdit, engineReady, stores:[{store_id,name}],
      storeName(id), moving }. */
   function sectionHtml(p, ctx) {
@@ -1158,12 +1166,14 @@
     var groups = groupTasks(tasksOf(p, opts));
     var open = groups.filter(function (g) { return g.open; }).length;
     var phases = [['before', 'Before it starts'], ['during', 'While it runs'], ['after', 'After it ends'], ['undated', 'No date yet']];
+    /* Ticked tasks move to a Completed list under the open ones (Sky, 2026-11-28), so the phases hold
+       only what is still to do. A per-store task stays up top until every store is ticked. */
     var tasks = phases.map(function (ph) {
-      var rows = groups.filter(function (g) { return phaseOf(g, p) === ph[0]; });
+      var rows = groups.filter(function (g) { return g.open && phaseOf(g, p) === ph[0]; });
       if (!rows.length) return '';
       return '<div class="mk-phase">' + esc(ph[1]) + '<span>' + rows.length + '</span></div>'
         + rows.map(function (g) { return taskHtml(g, p, ctx); }).join('');
-    }).join('');
+    }).join('') + completedTasksHtml(groups, p, ctx);
 
     return (ctx.engineReady ? '' : '<div class="mk-warn">The engine has not been updated yet, so nothing here can save. It shows what the section will do.</div>')
       + '<div class="mk-card"><h3 class="mk-h">What is ' + esc(p.vendor || 'this vendor') + ' in for?</h3>'
@@ -1600,7 +1610,8 @@
     if (h) {
       var hp = holidayProgram(h), groups = groupTasks(tasksOf(hp, {}));
       html += '<div class="mk-phase">Tasks<span>' + groups.filter(function (g) { return g.open; }).length + ' open of ' + groups.length + '</span></div>'
-        + groups.map(function (g) { return taskHtml(g, hp, ctx); }).join('');
+        + groups.filter(function (g) { return g.open; }).map(function (g) { return taskHtml(g, hp, ctx); }).join('')
+        + completedTasksHtml(groups, hp, ctx);
     }
     html += ctx.canEdit
       ? '<div class="mk-dlg-act"><button type="button" class="gx-btn gx-btn-green" data-mk-act="holsave" data-mk-id="' + esc(h ? h.holiday_id : '') + '">' + (h ? 'Save changes' : 'Add it') + '</button>'

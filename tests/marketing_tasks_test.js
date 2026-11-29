@@ -202,6 +202,13 @@ const CTX = { today: TODAY, canEdit: true, engineReady: true, moving: '',
      && !/data-mk-moving/.test(ro));
   ok('an engine without the column says so instead of silently not saving',
      /engine has not been updated/.test(MK.sectionHtml(p, Object.assign({}, CTX, { engineReady: false }))));
+  /* Sky, 2026-11-28: a ticked task moves to a Completed list below the open ones. */
+  ok('nothing ticked, no Completed list', html.indexOf('Completed tasks') < 0);
+  const solo = MK.groupTasks(MK.tasksOf(p, OPTS)).filter(g => !g.each)[0];
+  const ticked = MK.sectionHtml(withPlan({ sel: { email: true, signage: true }, done: { [solo.key]: { by: 'sky' } } }, { vendor: 'A' }), CTX);
+  const at = ticked.indexOf('Completed tasks'), row = ticked.indexOf('data-mk-task="' + solo.key + '"');
+  ok('a ticked task sits under Completed tasks, not in its phase', at > 0 && row > at);
+  ok('  …and only once', ticked.split('data-mk-task="' + solo.key + '"').length === 2);
 }
 
 console.log('\n9. saves go one at a time, in order');
