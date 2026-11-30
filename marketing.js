@@ -1462,17 +1462,27 @@
   /* ── Tasks across every program, grouped by who owns them ──────────────────────────────────────
      Open tasks only, from programs that have a marketing plan and are not closed. The same derived
      tasks as the program screen, so a date moved there is moved here. */
-  function openTasksAcross(programs, opts) {
+  /* A holiday send's tasks come into view a month ahead (Sky, 2026-11-30): a holiday added for next
+     spring keeps its Calendar marker, but its tasks stay off the list until its send date is within
+     HOLIDAY_LEAD_DAYS. Only the across-everything list is gated; the holiday's own dialog still shows
+     them, and a task already overdue is always shown. */
+  var HOLIDAY_LEAD_DAYS = 31;
+  function holidayInView(p, today) {
+    if (!p.holiday || !ISO.test(String(today || '')) || !ISO.test(String(p.start_date || ''))) return true;
+    return p.start_date <= addDays(today, HOLIDAY_LEAD_DAYS);
+  }
+  function openTasksAcross(programs, opts, today) {
     var out = [];
     (programs || []).forEach(function (p) {
       if (!hasPlan(p) || p.status === 'closed') return;
+      if (!holidayInView(p, today)) return;
       groupTasks(tasksOf(p, opts)).forEach(function (g) { if (g.open) out.push({ p: p, g: g }); });
     });
     return out;
   }
   function tasksAcrossHtml(programs, ctx) {
     var opts = { stores: ctx.stores.map(function (s) { return s.store_id; }) };
-    var rows = openTasksAcross(programs, opts), ro = ctx.canEdit ? '' : ' disabled';
+    var rows = openTasksAcross(programs, opts, ctx.today), ro = ctx.canEdit ? '' : ' disabled';
     var owners = ['INV', 'DIR', 'SKY', 'MGR', 'VEN'];
     var seg = '<span class="mk-seg"><button type="button" data-mk-owner=""' + (ctx.owner ? '' : ' class="is-on"') + '>Everyone</button>'
       + owners.slice(0, 4).map(function (o) {
@@ -1824,7 +1834,7 @@
 
   var api = {
     shortDate: shortDate, barsOf: barsOf, assignLanes: assignLanes, overlapNames: overlapNames, overlapHtml: overlapHtml,
-    calendarHtml: calendarHtml, openTasksAcross: openTasksAcross, tasksAcrossHtml: tasksAcrossHtml,
+    calendarHtml: calendarHtml, openTasksAcross: openTasksAcross, holidayInView: holidayInView, tasksAcrossHtml: tasksAcrossHtml,
     pencilListHtml: pencilListHtml, pencilFormHtml: pencilFormHtml, pencilDetailHtml: pencilDetailHtml,
     wireViews: wireViews, monthStart: monthStart,
     vendorDayDialogHtml: vendorDayDialogHtml, vdayCopyWarning: vdayCopyWarning, VDAY_APPROVERS: VDAY_APPROVERS,
