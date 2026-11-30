@@ -33,7 +33,7 @@ function engine(role) {
   const props = G.makeProps({});
   const mails = [];
   const api = G.load({
-    real: ['holidaySheet_', 'holidayChannels_', 'holidayPlan_', 'rowToHoliday_', 'holidayToRow_', 'readHolidays_',
+    real: ['holidaySheet_', 'holidayChannels_', 'holidayPlan_', 'rowToHoliday_', 'holidayToRow_', 'writeHolidayRow_', 'readHolidays_',
            'holidaysRead_', 'findHolidayRow_', 'getHoliday_', 'saveHoliday_', 'cancelHoliday_', 'saveHolidayPlan_',
            'mktEditor_', 'normalizeMarketing_', 'applyMarketingDelta_', 'parseJson_', 'textDate_',
            'marketingAssign_', 'prettyDay_'],
@@ -89,6 +89,37 @@ console.log('\n2. adding one');
   const ch = e.api.saveHoliday_({ token: 'good', id: r.holiday.holiday_id, name: 'Thanksgiving', send_date: '2026-11-24', channels: 'email', note: '' });
   ok('editing changes the date and channels in place', ch.ok && holRows(e).length === 1
      && holRows(e)[0][hcol('send_date')] === '2026-11-24' && holRows(e)[0][hcol('channels')] === 'email');
+}
+
+console.log('\n2b. a name Sheets would read as a date stays text (the 2027 4/20 send, 2026-11-30)');
+{
+  /* Sheets turns a typed "4/20" into a Date unless the cell is plain text ('@'). The stub below does
+     the same: a value written into a cell not pinned to '@' that looks like M/D becomes a Date. */
+  const e = engine();
+  e.api.saveHoliday_(TG);                                   // makes the tab
+  const sh = e.book.getSheetByName('holidays');
+  const fmt = {};                                           // "row:col" -> number format
+  const inner = sh.getRange.bind(sh);
+  sh.getRange = (r, c, nr, nc) => {
+    const g = inner(r, c, nr, nc), rows = nr || 1, cols = nc || 1;
+    const each = (fn) => { for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) fn(r + i, c + j, i, j); };
+    const setValues = g.setValues.bind(g);
+    g.setNumberFormat = (f) => { each((y, x) => { fmt[y + ':' + x] = f; }); return g; };
+    g.setValues = (vals) => setValues(vals.map((row, i) => row.map((v, j) =>
+      (fmt[(r + i) + ':' + (c + j)] !== '@' && /^\d{1,2}\/\d{1,2}$/.test(String(v))) ? new Date('2026/' + v) : v)));
+    return g;
+  };
+  sh.appendRow = () => { throw new Error('a holiday row was appended without being pinned to text'); };
+  const made = e.api.saveHoliday_(Object.assign({}, TG, { name: '4/20', send_date: '2027-04-19', note: '4/20' }));
+  const back = e.api.holidaysRead_().holidays.filter((h) => h.holiday_id === made.holiday.holiday_id)[0];
+  ok('a new "4/20" send reads back as "4/20", not a date', made.ok && back && back.name === '4/20' && back.note === '4/20');
+  /* The live row that was already stored as a date is mended by an ordinary rename. */
+  const rowNo = holRows(e).findIndex((x) => x[0] === made.holiday.holiday_id) + 2;
+  sh.rows[rowNo - 1][hcol('name')] = new Date('2026/4/20');
+  delete fmt[rowNo + ':' + (hcol('name') + 1)];
+  const fixed = e.api.saveHoliday_({ token: 'good', id: made.holiday.holiday_id, name: '4/20', send_date: '2027-04-19', channels: 'email,sms', note: '' });
+  const again = e.api.holidaysRead_().holidays.filter((h) => h.holiday_id === made.holiday.holiday_id)[0];
+  ok('renaming the row already stored as a date puts "4/20" back', fixed.ok && again.name === '4/20');
 }
 
 console.log('\n3. ticks, moved dates and hand-offs');

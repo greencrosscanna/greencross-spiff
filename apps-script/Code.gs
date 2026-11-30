@@ -2096,6 +2096,17 @@ function holidayToRow_(h) {
   });
 }
 
+/* Every column is TEXT at rest, pinned on the row BEFORE it is written, not only when the tab is
+   made. Sheets reads a typed name like "4/20" as a date: the 2027 4/20 send was stored as
+   "Mon Apr 20 2026 00:00:00 GMT-0700" (2026-11-30), because only the date columns were pinned and
+   only on a brand-new tab. */
+function writeHolidayRow_(sh, rowNo, h) {
+  if (rowNo > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), rowNo - sh.getMaxRows());
+  var range = sh.getRange(rowNo, 1, 1, HOLIDAY_HEADERS.length);
+  range.setNumberFormat('@');
+  range.setValues([holidayToRow_(h)]);
+}
+
 function readHolidays_() {
   var sh = holidaySheet_(), last = sh.getLastRow();
   if (last < 2) return [];
@@ -2141,7 +2152,7 @@ function saveHoliday_(p) {
     if (got.holiday.status !== 'planned') return { ok: false, error: 'That holiday send was ' + got.holiday.status + '.' };
     var h = got.holiday;
     h.name = name; h.send_date = day; h.channels = channels; h.note = note;
-    got.sh.getRange(got.rowNo, 1, 1, HOLIDAY_HEADERS.length).setValues([holidayToRow_(h)]);
+    writeHolidayRow_(got.sh, got.rowNo, h);
     return { ok: true, holiday: h, created: false };
   }
 
@@ -2156,7 +2167,8 @@ function saveHoliday_(p) {
                name: name, send_date: day, channels: channels, note: note, status: 'planned',
                marketing_json: { v: 1 }, created_by: who.auth.user, created_at: nowStamp_(),
                closed_by: '', closed_at: '' };
-  holidaySheet_().appendRow(holidayToRow_(made));
+  var hs = holidaySheet_();
+  writeHolidayRow_(hs, hs.getLastRow() + 1, made);
   return { ok: true, holiday: made, created: true };
 }
 
@@ -2168,7 +2180,7 @@ function cancelHoliday_(p) {
   if (got.holiday.status !== 'planned') return { ok: true, holiday_id: got.holiday.holiday_id, canceled: false, status: got.holiday.status };
   var h = got.holiday;
   h.status = 'canceled'; h.closed_by = who.auth.user; h.closed_at = nowStamp_();
-  got.sh.getRange(got.rowNo, 1, 1, HOLIDAY_HEADERS.length).setValues([holidayToRow_(h)]);
+  writeHolidayRow_(got.sh, got.rowNo, h);
   return { ok: true, holiday_id: h.holiday_id, canceled: true };
 }
 
