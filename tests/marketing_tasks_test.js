@@ -419,7 +419,11 @@ function blastChecks() {
   ok('a text blast alone gets the deal and copy tasks too', sms['blast.deal'] && sms['blast.copy']);
   ok('the text proof is Mike\'s, due Friday, same wording', sms['sms.approve'].owner === 'Mike' && sms['sms.approve'].due === '2026-11-13'
      && /text proof to Sky Thursday; tick when Sky approves at the Friday L10/.test(sms['sms.approve'].text));
-  ok('the text send is at 11 AM', /^Send at 11 AM$/.test(sms['sms.send'].text));
+  ok('the text send is at 11 AM', /^Send at 11 AM\./.test(sms['sms.send'].text));
+  ok('the text send checks Scheduled, not Draft', /Scheduled, not Draft/.test(sms['sms.send'].text));
+  const em = byId(withPlan({ sel: { email: true } }, MON));
+  ok('the email send checks Scheduled, not Draft, and sent vs planned', /^Send at 11 AM\./.test(em['email.send'].text)
+     && /Scheduled, not Draft/.test(em['email.send'].text) && /emails sent vs planned/.test(em['email.send'].text));
   ok('the text cost model is unchanged: Tawny, two weeks out', sms['sms.cost'].owner === 'Tawny' && sms['sms.cost'].due === '2026-11-02');
 
   const both = MK.tasksOf(withPlan({ sel: { email: true, sms: true } }, MON), OPTS);
