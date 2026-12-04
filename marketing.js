@@ -113,7 +113,7 @@
       c: 'Review copy and offer before sending. Prohibited under Oregon rules: BOGO, tiered spend thresholds, tied discounts, cannabis gift-with-purchase.',
       k: [['email.creative', 'DIR', 'Receive email creative and offer from vendor', 's', -14, { unless: ['maker', 'We do'], vendor: 1 }],
           ['email.review', 'DIR', 'Send email proof to Sky Thursday; tick when Sky approves at the Friday L10 (backup: Tawny)', 's', -3],
-          ['email.send', 'DIR', 'Send at 11 AM, then check emails sent vs planned', 's', 0, { on: 'date' }],
+          ['email.send', 'DIR', 'Send at 11 AM. Before then, confirm Dutchie\'s Campaigns list shows it Scheduled, not Draft. After, check emails sent vs planned', 's', 0, { on: 'date' }],
           ['email.stats', 'DIR', 'Record opens and clicks', 'e', 3]] },
     sms: { t: 'Text blast', s: 'One SMS send', sec: 'mkt', blast: 1,
       f: [['sel', 'cost', 'Cost model', ['Vendor credit', 'Vendor pays per text', 'We cover it']],
@@ -121,7 +121,8 @@
       c: 'Review copy, offer and opt-in / opt-out wording. Same Oregon offer rules as email.',
       k: [['sms.cost', 'INV', 'Agree on cost model and vendor credit', 's', -14, { vendor: 1 }],
           ['sms.approve', 'DIR', 'Send text proof to Sky Thursday; tick when Sky approves at the Friday L10 (backup: Tawny)', 's', -3],
-          ['sms.send', 'DIR', 'Send at 11 AM', 's', 0, { on: 'date' }]] },
+          /* Scheduled-not-Draft check on both sends (Nov 27 L10: the Thanksgiving text sat in Draft). */
+          ['sms.send', 'DIR', 'Send at 11 AM. Before then, confirm Dutchie\'s Campaigns list shows it Scheduled, not Draft', 's', 0, { on: 'date' }]] },
     social: { t: 'Social media', s: 'Posts on our accounts', sec: 'mkt',
       f: [['sel', 'maker', 'Who makes the posts', ['We do', 'Vendor supplies', 'Both']]],
       list: { kind: 'date', label: 'Post dates', add: '+ Add a post date' },
