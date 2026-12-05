@@ -4478,6 +4478,7 @@
     ['cName', 'cVendor', 'cCost', 'cSpiff'].forEach(function (id) {
       $('#' + id).addEventListener('input', function () {
         calc[{ cName: 'name', cVendor: 'vendor', cCost: 'cost', cSpiff: 'spiff' }[id]] = $('#' + id).value;
+        if (id === 'cCost') { costSeq++; setCostHint(''); }   // a typed cost beats an average still in flight
         recalc(id === 'cName' || id === 'cVendor' ? null : PULSE_ALL);
       });
     });
@@ -4604,11 +4605,20 @@
            paid. The one field outside the lock has to stay one field: set the filter, leave the
            cost, the target and the per-store goals exactly as the vendor agreed them. */
         if (calc.locked) { renderProgramBar(); return; }
-        calc.cost = cost;
-        $('#cCost').value = cost;
-        recalc(PULSE_ALL);
+        if (pickPricesItself(chosen, cost)) {
+          calc.cost = cost;
+          /* A specific pick on a one-brand, every-category program prices off the pick, at once.
+             Anything wider (cleared = every product, extra brands, categories) is averaged over
+             what actually counts by refreshAutoCost — clearing used to set the cost to $0. */
+          $('#cCost').value = cost;
+          setCostHint('');
+          recalc(PULSE_ALL);
+        } else {
+          refreshAutoCost();
+        }
         pullReference();
-      }
+      },
+      onVendorPicked: function () { refreshAutoCost(); }
     });
 
     mountAlso();
@@ -4663,7 +4673,7 @@
     renderAlso();
     renderCats();                         // the brands × categories cap depends on both
     renderProgramBar();
-    if (!calc.locked) pullReference();
+    if (!calc.locked) { pullReference(); refreshAutoCost(); }
   }
 
   function mountAlso() {
@@ -4799,7 +4809,99 @@
   function catsChanged() {
     renderCats();
     renderProgramBar();
-    if (!calc.locked) pullReference();
+    if (!calc.locked) { pullReference(); refreshAutoCost(); }
+  }
+
+  /* ── COST PER UNIT FOLLOWS WHAT COUNTS (Tawny, 2026-12-04 bug: Meraki + Vibes, by category,
+     and the box never filled, so Revenue Up stayed empty) ─────────────────────────────────────
+     Cost used to fill only when a specific product was picked. A brand-wide SPIFF — extra brands,
+     categories, or nothing picked at all — never filled it, and clearing a pick set it to $0.
+     Now the Calculator averages Dutchie's unit cost over exactly the products the program counts,
+     by the payout's own rules (case-insensitive "contains" on brand, name and category), and
+     re-fills whenever what counts changes. Typing over it still wins until the next change.
+
+     Pure: `chosen` = the featured-product selection (or null = every product of the brand),
+     `mainList` = the main brand's catalog, `alsoLists` = [{brand, products}], `cats` = the
+     category picks. Returns { cost, n }: the plain mean (same as costOf) over products with a
+     cost, and how many there were. */
+  function averageUnitCost(chosen, vendor, mainList, alsoLists, cats) {
+    function low(s) { return String(s || '').trim().toLowerCase(); }
+    function has(hay, needle) { var n = low(needle); return !!n && low(hay).indexOf(n) >= 0; }
+    var catList = (cats || []).map(low).filter(Boolean);
+    function inCat(x) { return !catList.length || catList.some(function (k) { return low(x.c).indexOf(k) >= 0; }); }
+    var rows = [];
+    var main = (mainList || []).filter(function (x) { return has(x.b, vendor); });
+    var picks = (chosen && !chosen.all) ? (chosen.picks || []) : [];
+    if (chosen && !chosen.all && chosen.filter_text) {
+      rows = main.filter(function (x) { return has(x.n, chosen.filter_text); });
+    } else if (picks.length) {
+      rows = main.filter(function (x) { return picks.some(function (p) { return has(x.n, p.match); }); });
+      /* Catalog not loaded (or a pick no longer stocked): the picks' own costs are the next best. */
+      if (!rows.length) rows = picks.map(function (p) { return { c: p.category, cost: p.cost }; });
+    } else {
+      rows = main;
+    }
+    (alsoLists || []).forEach(function (a) {
+      rows = rows.concat((a.products || []).filter(function (x) { return has(x.b, a.brand); }));
+    });
+    var priced = rows.filter(function (x) { return inCat(x) && Number(x.cost) > 0; });
+    if (!priced.length) return { cost: 0, n: 0 };
+    var sum = priced.reduce(function (s, x) { return s + Number(x.cost); }, 0);
+    return { cost: Math.round((sum / priced.length) * 100) / 100, n: priced.length };
+  }
+
+  /* Each extra brand's catalog, for the cost average only. The main brand's list stays in
+     pick.products, which the product picker owns; this never replaces it. */
+  var costCatalog = {};
+  async function catalogForCost(brand) {
+    if (pick.brand === brand && pick.products.length) return pick.products;
+    var k = String(brand).toLowerCase();
+    if (costCatalog[k]) return costCatalog[k];
+    var r = await ENG.jsonp('catalog', { token: (session() || {}).token, brand: brand },
+                            { timeoutMs: 40000, retries: 1 });
+    if (!r || !r.ok) throw new Error((r && r.error) || 'the product list could not be read');
+    return (costCatalog[k] = r.products || []);
+  }
+
+  /* True when a product pick can price the deal by itself: specific picks with a cost, one
+     brand, every category. Anything wider goes through refreshAutoCost. */
+  function pickPricesItself(chosen, cost) {
+    return !!(chosen && !chosen.all && cost > 0
+      && !(calc.alsoBrands || []).length && !(calc.categories || []).length);
+  }
+
+  var COST_HINT = 'What we pay for one, wholesale.';
+  function setCostHint(text, warn) {
+    var h = $('#cCostHint');
+    if (!h) return;
+    h.textContent = text || COST_HINT;
+    h.classList.toggle('is-warn', !!warn);
+  }
+
+  var costSeq = 0;
+  async function refreshAutoCost() {
+    if (calc.locked || !calc.vendor) return;
+    var seq = ++costSeq;
+    var main, also = [];
+    try {
+      main = await loadBrandProducts(calc.vendor);
+      /* One brand at a time, never Promise.all: every GX app shares one 30-at-once ceiling. */
+      for (var i = 0; i < (calc.alsoBrands || []).length; i++) {
+        var b = calc.alsoBrands[i];
+        also.push({ brand: b, products: await catalogForCost(b) });
+      }
+    } catch (e) {
+      console.error('[spiff] cost average failed:', e);
+      if (seq === costSeq) setCostHint('Could not read costs from Dutchie. Type the cost.', true);
+      return;
+    }
+    if (seq !== costSeq || calc.locked) return;      // a newer change already re-asked
+    var a = averageUnitCost(calc.product, calc.vendor, main, also, calc.categories);
+    if (!a.n) { setCostHint('Dutchie has no cost for these products. Type the cost.', true); return; }
+    calc.cost = a.cost;
+    $('#cCost').value = a.cost;
+    setCostHint('Average of ' + a.n + ' product' + (a.n === 1 ? '' : 's') + ' in Dutchie. Type to change.');
+    recalc(PULSE_ALL);
   }
 
   function mountCats() {
@@ -5343,6 +5445,7 @@
       if (hintEl) hintEl.textContent = 'Or leave it blank to cover everything from ' + name + '.';
       if (cfg.onVendor) cfg.onVendor(name);
       await loadBrandProducts(name);
+      if (cfg.onVendorPicked) cfg.onVendorPicked(name);
       pEl.focus();
       renderProducts('');
     }
@@ -5674,6 +5777,11 @@
     applyCalcLock();
     applyStatusView();
     syncRecordMount();
+    /* An open program saved with no cost (Tawny's Meraki draft, 2026-12-04, saved before the cost
+       followed the brands and categories) prices itself on open. A real typed cost is left alone,
+       and a closed program never moves (refreshAutoCost checks the lock). */
+    setCostHint('');
+    if (!(Number(calc.cost) > 0)) refreshAutoCost();
   }
 
   /* WHAT THE SAVE BUTTON SAYS, in one place. pullActuals' hint has to name this button, and it
