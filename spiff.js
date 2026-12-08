@@ -4271,7 +4271,8 @@
         +   '<td class="num' + (m.unitInc > 0 ? ' goal' : '') + '">'
         +     (m.bts ? (m.unitInc > 0 ? '+' : '') + Math.round(m.unitInc / m.bts).toLocaleString() : '—') + '</td>'
         +   '<td class="num">' + money(m.targetRev) + '</td></tr>'
-        + '</tbody></table>';
+        + '</tbody></table>'
+        + pinNote(m);
     }
 
     /* Dim what is waiting. The stat strip, the goal and the per-store table all read from the
@@ -4410,6 +4411,17 @@
     var base = calcModel().baseUnits;
     $('#cGrowth').value = base ? Math.round(((calc.target - base) / base) * 100) : 0;
     recalc();
+  }
+
+  /* Hand-set goals do not follow Target, Growth or the slider, and nothing said so: a fully
+     pinned table looked broken (Tawny, 2026-12-07). Say it, and offer one click back. */
+  function pinNote(m) {
+    var n = m.plan.filter(function (r) { return r.pinned; }).length;
+    if (!n) return '';
+    return '<div class="sp-notice" style="margin-top:8px"><span class="sp-notice-l">'
+      + (n === m.plan.length ? 'Every store has a hand-set goal' : n + ' store' + (n === 1 ? ' has a' : 's have') + ' hand-set goal' + (n === 1 ? '' : 's'))
+      + '</span>Target and growth only move stores that are not hand-set. '
+      + '<button type="button" class="gx-btn" data-unpin-all="1">Use the split for every store</button></div>';
   }
 
   function refCell(st, i, base) {
@@ -4589,6 +4601,11 @@
       if (u) {
         var st = calc.stores[Number(u.dataset.unpin)];
         if (st) { st.perBtSet = null; recalc(PULSE_ALL); }
+        return;
+      }
+      if (e.target.closest('[data-unpin-all]') && !calc.locked) {
+        calc.stores.forEach(function (s) { s.perBtSet = null; });
+        recalc(PULSE_ALL);
       }
     });
 
@@ -4799,6 +4816,12 @@
         list.forEach(function (c) { extra = extra.concat(categoryAlsoCounts(c, known)); });
         text = 'Only ' + list.join(', ') + ' sales count'
           + ((calc.alsoBrands || []).length ? ', for every brand above' : '') + '.'
+          /* Picked products AND categories both have to match. Say so, and how to drop the
+             product limit (Tawny, 2026-12-07). */
+          + (calc.product && !calc.product.all && (calc.product.brand || calc.vendor)
+              ? ' For ' + (calc.product.brand || calc.vendor) + ', only the featured products above count. Pick “All '
+                + (calc.product.brand || calc.vendor) + ' products” to count everything in these categories.'
+              : '')
           + (extra.length ? ' This also counts ' + extra.join(', ') + '.' : '');
       }
     }
@@ -5416,8 +5439,9 @@
         if (picks.length >= MAX_PICKS) {
           /* Refused rather than accepted-and-truncated. GX Core slices to four without telling
              anyone, so a fifth would look chosen on screen and count for nothing in the payout. */
-          pickNote = 'Four is the limit — the sell-through lookup only accepts four. Remove one, '
-                   + 'or use “All ' + brand + ' products”.';
+          /* Tawny, 2026-12-07: she needed six and did not know "All" + categories does it. */
+          pickNote = 'Four is the limit. To count more, pick “All ' + brand + ' products” — '
+                   + 'the categories below still decide which of them count.';
           renderProducts(pEl.value);
           return;
         }
@@ -5755,6 +5779,7 @@
         perBtSet: tgtPerBt ? Number(tgtPerBt) : null
       };
     });
+    restorePins(mTgt);
 
     $('#cName').value = calc.name;
     $('#cCost').value = calc.cost;
@@ -6660,6 +6685,7 @@
     var byStore = Object.create(null), perBt = Object.create(null);
     var baseByStore = Object.create(null), basePerBt = Object.create(null);
     var btsByStore = Object.create(null);
+    var pinnedIds = m.plan.filter(function (s) { return s.pinned; }).map(function (s) { return s.store_id; });
     /* SAVED FROM THE PLAN, so the record holds exactly what was on the screen. These two
        lines used to run their own arithmetic -- per_bt as round(round(base/bts) x ratio),
        against a table that showed round(round(base x ratio)/bts) -- two formulas for one
@@ -6702,10 +6728,37 @@
       baseline_json: { units: m.baseUnits, revenue: m.baseRev, by_store: baseByStore, per_bt: basePerBt },
       /* budtenders is what Programs divides the payout by; without it the hero showed
          "of 0 hit" and an earned-so-far of $0 on a program that was paying out. */
-      target_json: { units: m.goalUnits, revenue: m.targetRev,
+      /* `pinned` = the stores whose per-BT goal was TYPED, so reopening pins only those (Tawny,
+         2026-12-07: "saved at 30% growth but it won't stay"). Absent when nothing is pinned, so
+         a program nobody hand-tuned saves exactly what it always did. See restorePins. */
+      target_json: Object.assign({ units: m.goalUnits, revenue: m.targetRev,
                      budtenders: m.bts, by_store: byStore, per_bt: perBt,
-                     bts_by_store: btsByStore }
+                     bts_by_store: btsByStore },
+                     pinnedIds.length ? { pinned: pinnedIds } : {})
     };
+  }
+
+  /* ── REOPENING PINS ONLY WHAT WAS HAND-SET ─────────────────────────────────────────────────
+     Every saved per-BT goal used to come back as a pin. So after one save, every store was
+     pinned, and Target, Growth and the slider moved nothing: Tawny typed 30%, the goal total
+     stayed put, and the growth card read 67%. Now:
+       - a program saved with target_json.pinned pins exactly those stores;
+       - an older program pins only the stores whose saved goal differs from what the split of
+         its saved target gives. A store that matches is unpinned at the SAME number, so the
+         program opens showing exactly what was saved either way.
+     Runs on calc (stores + target already set), using calcModel's own split. */
+  function restorePins(tgt) {
+    var saved = Object.create(null);
+    calc.stores.forEach(function (st) { saved[st.store_id] = st.perBtSet; st.perBtSet = null; });
+    var listed = tgt && Array.isArray(tgt.pinned) ? tgt.pinned.map(String) : null;
+    var split = Object.create(null);
+    if (!listed) calcModel().plan.forEach(function (r) { split[r.store_id] = r.perBt; });
+    calc.stores.forEach(function (st) {
+      var v = saved[st.store_id];
+      if (v == null) return;
+      var keep = listed ? listed.indexOf(String(st.store_id)) >= 0 : split[st.store_id] !== v;
+      if (keep) st.perBtSet = v;
+    });
   }
 
   /* Canonical JSON — object keys sorted, so two structurally identical values compare equal
