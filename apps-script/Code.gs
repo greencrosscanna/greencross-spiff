@@ -8697,9 +8697,12 @@ function giftMailIsDue_(endYmd, now) {
    from a request. */
 var GIFTMAIL_CC = 'tawny@greencrosscanna.com,shawn@greencrosscanna.com,sky@greencrosscanna.com';
 
-/* The same list as giftMailText_, in the Ops Board look (black band, green accent, square blocks).
-   Inline styles only: email clients ignore stylesheets. Everyone is listed, because this is an
-   order sheet. */
+/* The same list as giftMailText_, in the SAME paper look as SPIFF's other emails (the store check-in
+   sheet and the brand close-out): white page, logo image, a header band between two black rules, small
+   uppercase labels, Helvetica (Sky, 2026-12-07: "should match our other emails"). It used to be a
+   black band with Archivo Black, which Apple Mail's dark mode inverted into a gray header over a
+   dark body. Inline styles only: email clients ignore stylesheets. Everyone is listed, because this
+   is an order sheet. */
 function giftMailHtml_(prog, list) {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -8716,42 +8719,50 @@ function giftMailHtml_(prog, list) {
     byStore[s].push(x);
   });
   order.sort();
-  var DISPLAY = "font-family:'Archivo Black','Arial Black',Arial,sans-serif;";
-  var LINE = 'border-bottom:1px solid #d5d9d2;';
-  var rows = order.map(function (s) {
+  // Same tokens as storeBlockHtml_ / brandPaperHtml_, so the three emails read as one family.
+  var FONT = 'font-family:Helvetica,Arial,sans-serif;';
+  var INK = '#1a1f1d', MUTE = '#5a635f', LINE = '#d7dedb';
+  var label = brandProgramLabel_(prog);
+  var period = prog.start_date ? prettyDay_(prog.start_date) + ' – ' + prettyDay_(prog.end_date || '') : '';
+  var th = function (x, right) {
+    return '<th style="' + FONT + 'text-align:' + (right ? 'right' : 'left') + ';padding:6px 8px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + ';border-bottom:1px solid ' + LINE + '">' + x + '</th>';
+  };
+  var td = function (x, right, bold) {
+    return '<td style="' + FONT + 'text-align:' + (right ? 'right' : 'left') + ';padding:6px 8px;font-size:13px;color:' + INK + ';font-weight:' + (bold ? '700' : '400') + ';border-bottom:1px solid #eef2f0">' + x + '</td>';
+  };
+  var blocks = order.map(function (s) {
     var sub = byStore[s].reduce(function (n, x) { return n + x.amount; }, 0);
-    var h = '<tr><td colspan="2" style="padding:18px 0 6px;font-weight:700;">' + esc(pretty(s))
-      + ' <span style="color:#5b636b;font-weight:500;font-size:12px;">· ' + byStore[s].length + ' card'
-      + (byStore[s].length === 1 ? '' : 's') + ' · ' + esc(moneyStr_(sub)) + '</span></td></tr>';
-    byStore[s].forEach(function (x) {
-      h += '<tr><td style="padding:6px 0;' + LINE + '">' + esc(x.name) + '</td>'
-        + '<td align="right" style="padding:6px 0;' + LINE + '">' + esc(moneyStr_(x.amount)) + '</td></tr>';
-    });
-    return h;
+    var n = byStore[s].length;
+    return '<div style="margin:0 0 18px;page-break-inside:avoid">'
+      + '<div style="' + FONT + 'font-size:15px;font-weight:800;color:' + INK + ';border-bottom:2px solid ' + INK + ';padding:0 0 5px;margin:0 0 4px">'
+      + esc(pretty(s)) + '<span style="font-weight:400;font-size:12px;color:' + MUTE + '"> &middot; ' + n + ' card' + (n === 1 ? '' : 's')
+      + ' &middot; ' + esc(moneyStr_(sub)) + '</span></div>'
+      + '<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse"><tr>' + th('Budtender') + th('Card', 1) + '</tr>'
+      + byStore[s].map(function (x) { return '<tr>' + td(esc(x.name)) + td(esc(moneyStr_(x.amount)), true, true) + '</tr>'; }).join('')
+      + '</table></div>';
   }).join('');
   var closed = prog.end_date ? 'Program closed ' + esc(prettyDay_(prog.end_date)) + '. ' : '';
-  return '<!doctype html><html><head><meta charset="utf-8"></head>'
-    + '<body style="margin:0;padding:0;background:#eef0ec;font-family:\'Work Sans\',Helvetica,Arial,sans-serif;color:#090d11;">'
-    + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef0ec;"><tr><td align="center" style="padding:24px 12px;">'
-    + '<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;">'
-    + '<tr><td style="background:#090d11;padding:18px 24px;"><span style="' + DISPLAY + 'font-size:20px;letter-spacing:1px;color:#ffffff;">'
-    + '<span style="color:#95c93d;">GREEN</span>CROSS</span>'
-    + '<span style="font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#ffffff;margin-left:12px;">SPIFF</span></td></tr>'
-    + '<tr><td style="background:#090d11;padding:6px 24px 24px;"><div style="' + DISPLAY + 'font-size:28px;line-height:1.05;color:#ffffff;">Gift cards to order: <span style="color:#95c93d;">'
-    + esc(brandProgramLabel_(prog)) + '</span></div>'
-    + '<div style="font-size:14px;color:#ffffff;padding-top:10px;">' + closed + 'Results are final. Order these for the budtenders who hit their number.</div></td></tr>'
-    + '<tr><td style="background:#ffffff;padding:0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>'
-    + '<td width="50%" style="padding:20px 24px;' + LINE + 'border-right:1px solid #d5d9d2;"><div style="' + DISPLAY + 'font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#5b636b;">Cards to order</div>'
-    + '<div style="' + DISPLAY + 'font-size:36px;line-height:1.1;padding-top:4px;">' + list.count + '</div></td>'
-    + '<td width="50%" style="padding:20px 24px;' + LINE + 'background:#95c93d;"><div style="' + DISPLAY + 'font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#090d11;">Total to load</div>'
-    + '<div style="' + DISPLAY + 'font-size:36px;line-height:1.1;padding-top:4px;color:#090d11;">' + esc(moneyStr_(list.total)) + '</div></td></tr></table></td></tr>'
-    + (list.warning ? '<tr><td style="background:#fdf1d8;border-left:6px solid #8a5a00;padding:12px 18px;font-size:13px;"><b>Check before buying:</b> ' + esc(list.warning) + '</td></tr>' : '')
-    + '<tr><td style="background:#ffffff;padding:20px 24px 4px;"><div style="' + DISPLAY + 'font-size:16px;letter-spacing:1.2px;text-transform:uppercase;border-bottom:2px solid #090d11;padding-bottom:6px;">By store</div></td></tr>'
-    + '<tr><td style="background:#ffffff;padding:0 24px 8px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">' + rows + '</table></td></tr>'
-    + '<tr><td style="background:#ffffff;padding:16px 24px 28px;"><a href="' + MKT_APP_URL + '" style="display:inline-block;background:#090d11;color:#ffffff;text-decoration:none;'
-    + DISPLAY + 'font-size:12px;letter-spacing:1.2px;text-transform:uppercase;padding:12px 18px;">Open in SPIFF</a></td></tr>'
-    + '<tr><td style="padding:14px 24px;font-size:12px;color:#5b636b;">Sent automatically by SPIFF the first Monday after a program closes. Amounts come from the same list as Reports &rarr; Buy the gift cards. Source: ' + esc(list.source) + '.</td></tr>'
-    + '</table></td></tr></table></body></html>';
+  var stat = function (l, v) {
+    return '<td style="padding:0 24px 0 0;vertical-align:top">'
+      + '<div style="' + FONT + 'font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + '">' + l + '</div>'
+      + '<div style="' + FONT + 'font-size:22px;font-weight:800;color:' + INK + '">' + v + '</div></td>';
+  };
+  return '<div style="' + FONT + 'max-width:640px;color:' + INK + ';background:#fff">'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-top:2px solid ' + INK + ';border-bottom:2px solid ' + INK + ';margin:0 0 14px"><tr>'
+    + '<td style="padding:14px 0"><img src="' + LOGO_ONLIGHT + '" alt="Green Cross" height="22" style="height:22px;width:auto;display:block;margin:0 0 10px">'
+    +   '<div style="' + FONT + 'font-size:16px;font-weight:800;color:' + INK + '">' + esc(label) + ' &mdash; gift cards to order</div>'
+    +   (period ? '<div style="' + FONT + 'font-size:12px;color:' + MUTE + '">' + esc(period) + '</div>' : '') + '</td>'
+    + '<td style="padding:14px 0;text-align:right;vertical-align:top">'
+    +   '<div style="' + FONT + 'font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + '">Total to load</div>'
+    +   '<div style="' + FONT + 'font-size:26px;font-weight:800;color:' + INK + '">' + esc(moneyStr_(list.total)) + '</div></td></tr></table>'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>'
+    +   stat('Cards to order', String(list.count)) + stat('Stores', String(order.length)) + '</tr></table>'
+    + '<p style="' + FONT + 'font-size:14px;line-height:1.55;color:' + INK + ';margin:0 0 16px">' + closed + 'Results are final. Order these for the budtenders who hit their number.</p>'
+    + (list.warning ? '<p style="' + FONT + 'font-size:13px;color:' + INK + ';border-left:4px solid #8a5a00;background:#fdf1d8;padding:10px 14px;margin:0 0 16px"><b>Check before buying:</b> ' + esc(list.warning) + '</p>' : '')
+    + blocks
+    + '<p style="' + FONT + 'font-size:13px;margin:4px 0 14px"><a href="' + MKT_APP_URL + '" style="color:' + INK + ';font-weight:700">Open in SPIFF</a></p>'
+    + '<p style="' + FONT + 'font-size:10.5px;color:' + MUTE + ';margin:14px 0 0">Sent automatically by SPIFF the first Monday after a program closes. Amounts come from the same list as Reports &rarr; Buy the gift cards. Source: ' + esc(list.source) + '.</p>'
+    + '</div>';
 }
 
 function giftMailText_(prog, list) {
