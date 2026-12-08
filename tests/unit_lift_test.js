@@ -14,7 +14,7 @@ let fail = 0;
 const ok = (l, c) => c ? console.log('  ✓ ' + l) : (fail++, console.log('  ✗ ' + l));
 
 const D = G.load({
-  real: ['unitLiftOf_', 'brandPaperHtml_', 'brandProgramLabel_', 'prettyDay_', 'payoutFactsOf_',
+  real: ['unitLiftOf_', 'brandPaperHtml_', 'gxMail_', 'brandProgramLabel_', 'prettyDay_', 'payoutFactsOf_',
          'payoutModelOf_', 'payoutAfterGoal_', 'payoutRateOf_', 'moneyStr_', 'slug_', 'measuredRowsFor_'],
   vars: ['LOGO_ONLIGHT', 'BTS_PER_STORE'],
   stubs: { displayNameMap_: () => ({}), friendlyName_: (m, id, n) => n,

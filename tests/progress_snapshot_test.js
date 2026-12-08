@@ -36,7 +36,7 @@ const LIVE = { ok: true, refreshed_at: '2026-11-05T21:30:00', rows: [
 let AUTH = { ok: true, user: 'tawny', role: 'editor' };
 let saved = 0, sent = 0, spiffCalls = 0;
 const api = G.load({
-  real: ['progressSnapshot_', 'snapshotProgramOf_', 'measuredRowsFor_', 'brandPaperHtml_', 'payoutFactsOf_',
+  real: ['progressSnapshot_', 'snapshotProgramOf_', 'measuredRowsFor_', 'brandPaperHtml_', 'gxMail_', 'payoutFactsOf_',
          'payoutModelOf_', 'payoutAfterGoal_', 'payoutRateOf_', 'moneyStr_', 'slug_', 'friendlyName_', 'userKey_', 'unitLiftOf_',
          'brandProgramLabel_', 'prettyDay_', 'brandSignatureHtml_'],
   vars: ['EDIT_ROLES', 'LOGO_ONLIGHT', 'GX_SECRET_PROP', 'BTS_PER_STORE', 'BRAND_SIGNER_NAME',
@@ -88,7 +88,7 @@ AUTH = { ok: true, user: 'tawny', role: 'editor' };
 console.log('nothing measured yet');
 const EMPTY = { ok: true, refreshed_at: '', rows: [] };
 const none = G.load({
-  real: ['progressSnapshot_', 'snapshotProgramOf_', 'measuredRowsFor_', 'brandPaperHtml_', 'payoutFactsOf_',
+  real: ['progressSnapshot_', 'snapshotProgramOf_', 'measuredRowsFor_', 'brandPaperHtml_', 'gxMail_', 'payoutFactsOf_',
          'payoutModelOf_', 'payoutAfterGoal_', 'payoutRateOf_', 'moneyStr_', 'slug_', 'friendlyName_', 'userKey_', 'unitLiftOf_',
          'brandProgramLabel_', 'prettyDay_', 'brandSignatureHtml_'],
   vars: ['EDIT_ROLES', 'LOGO_ONLIGHT', 'GX_SECRET_PROP', 'BTS_PER_STORE', 'BRAND_SIGNER_NAME',

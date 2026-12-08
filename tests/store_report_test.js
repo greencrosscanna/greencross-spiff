@@ -55,7 +55,7 @@ const BY_ID = { [CLOSED.program_id]: CLOSED, [RUNNING.program_id]: RUNNING, [PER
 
 const D = G.load({
   real: ['storeSectionsOf_', 'storeBlockHtml_', 'storeReportHtml_', 'storeReport_', 'programDayInfo_',
-         'reportHtml_', 'brandPaperHtml_', 'brandProgramLabel_', 'prettyDay_', 'unitLiftOf_',
+         'reportHtml_', 'brandPaperHtml_', 'gxMail_', 'brandProgramLabel_', 'prettyDay_', 'unitLiftOf_',
          'measuredRowsFor_', 'payoutFactsOf_', 'payoutModelOf_', 'payoutAfterGoal_', 'payoutRateOf_', 'moneyStr_', 'slug_',
          'friendlyName_', 'today_', 'storeReportPlan_', 'sendStoreReports_', 'weekStartOf_', 'storeReportSubject_',
          'scrubSecrets_', 'nowStamp_'],
@@ -114,7 +114,9 @@ ok('  …day count is real (a mid-program date has days left)', r.days && r.days
 /* ── printable: light page, a page break between stores and none after the last ── */
 const breaks = (r.html.match(/page-break-after:always/g) || []).length;
 ok('one page per store: a break after every store but the last', breaks === 1);
-ok('light background only (no dark theme colors)', /background:#fff/.test(r.html) && !/#0[0-9a-f]{5}[;"]/i.test(r.html.replace(/#0{3,}/g, '')));
+// Sky, 2026-12-07: the sheet takes the GX email look (daily sales recap), black bars included, so a
+// print must be told to keep the black, or its white text would print onto white paper.
+ok('GX email look, and it prints its black', /Gotham/.test(r.html) && /#090d11/.test(r.html) && /print-color-adjust:exact/.test(r.html));
 ok('sheet is staff-only and says so', /for store staff, not for brands/.test(r.html));
 
 /* ── per-unit: Earned, never a target of zero ── */
