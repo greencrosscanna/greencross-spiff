@@ -47,7 +47,7 @@ function setup(programs, extraProps) {
            'friendlyName_', 'userKey_', 'scrubSecrets_', 'brandProgramLabel_', 'sendMail_',
            'textDate_', 'parseJson_', 'normalizePitch_', 'normalizeMarketing_'],
     vars: ['PROGRAM_HEADERS', 'PITCH_MAX_TIPS', 'PITCH_MAX_LEN', 'GX_SECRET_PROP', 'GIFTMAIL_PREFIX',
-           'GIFTMAIL_FROM', 'GIFTMAIL_CC', 'MKT_PEOPLE_', 'MKT_APP_URL', 'LOGO_ONLIGHT'],
+           'GIFTMAIL_FROM', 'GIFTMAIL_CC', 'MKT_PEOPLE_', 'MKT_APP_URL', 'GX_MAIL_LOGO'],
     stubs: {
       dataSheet_: () => sheet, spiffProgress_: () => ({ ok: false }), nowStamp_: () => '2026-11-02 12:00:00',
       displayNameMap_: () => ({ byId: {}, byName: {} }),
@@ -113,11 +113,11 @@ const AFTER_NOON  = new Date('2026-11-02T20:30:00Z');   // Mon 12:30 PST
   ok('  …copies Tawny, Shawn and Sky',
      ['tawny', 'shawn', 'sky'].every(n => s.mail[0].cc.indexOf(n + '@greencrosscanna.com') >= 0));
   const html = s.mail[0].htmlBody;
-  // Same paper look as the store check-in and brand close-out emails (Sky, 2026-12-07): logo image,
-  // header between black rules, no dark band (Apple Mail's dark mode inverted it).
-  ok('  …goes out as a styled HTML email too (paper look of the other SPIFF emails, plain text kept as fallback)',
-     html.indexOf('gx-logo-onlight.png') >= 0 && /border-top:2px solid #1a1f1d/.test(html)
-     && !/#090d11/.test(html) && !/Archivo Black/.test(html) && !!s.mail[0].body);
+  // The daily sales recap's look (Sky, 2026-12-07): logo image, Gotham headings, square tiles, and
+  // color-scheme "light only" so Apple Mail's dark mode does not invert it.
+  ok('  …goes out as a styled HTML email too (sales recap look, plain text kept as fallback)',
+     html.indexOf('GreenCross_Logo_Secondary_Simple_Green.png') >= 0 && /content="light only"/.test(html)
+     && /Gotham/.test(html) && /#95c93d/.test(html) && !/Archivo Black/.test(html) && !!s.mail[0].body);
   ok('  …the HTML shows the same totals and names', />3<\/div>/.test(html) && /\$75\.00/.test(html)
      && /Cy C/.test(html) && /Bend/.test(html) && /River Rd/.test(html) && !/Di D/.test(html));
   ok('  …and escapes names', !/<script/.test(html));

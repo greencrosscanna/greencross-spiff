@@ -8697,12 +8697,14 @@ function giftMailIsDue_(endYmd, now) {
    from a request. */
 var GIFTMAIL_CC = 'tawny@greencrosscanna.com,shawn@greencrosscanna.com,sky@greencrosscanna.com';
 
-/* The same list as giftMailText_, in the SAME paper look as SPIFF's other emails (the store check-in
-   sheet and the brand close-out): white page, logo image, a header band between two black rules, small
-   uppercase labels, Helvetica (Sky, 2026-12-07: "should match our other emails"). It used to be a
-   black band with Archivo Black, which Apple Mail's dark mode inverted into a gray header over a
-   dark body. Inline styles only: email clients ignore stylesheets. Everyone is listed, because this
-   is an order sheet. */
+/* The same list as giftMailText_, in the look of the daily sales recap ("GC sales <day>: ..."), the
+   house style for internal GX emails (Sky, 2026-12-07, alongside GX Crew's Monday digest): black top
+   bar with the logo image, black hero with a green kicker and a huge white headline, square bordered
+   number tiles, 32x3 bar + Gotham section headings, lists between 2px black rules with #e8e8e8 row
+   rules, gray flags block, black footer. `color-scheme: light only` is what stops Apple Mail's dark
+   mode from inverting it (it did, before). Tables and inline styles only. Everyone is listed,
+   because this is an order sheet. */
+var GX_MAIL_LOGO = 'https://raw.githubusercontent.com/greencrosscanna/greencross-sales/main/GreenCross_Logo_Secondary_Simple_Green.png';
 function giftMailHtml_(prog, list) {
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
@@ -8719,50 +8721,73 @@ function giftMailHtml_(prog, list) {
     byStore[s].push(x);
   });
   order.sort();
-  // Same tokens as storeBlockHtml_ / brandPaperHtml_, so the three emails read as one family.
-  var FONT = 'font-family:Helvetica,Arial,sans-serif;';
-  var INK = '#1a1f1d', MUTE = '#5a635f', LINE = '#d7dedb';
+  var INK = '#090d11', GREEN = '#95c93d', DKGREEN = '#3f6a12', GRAY = '#e8e8e8';
+  var G = "font-family:Gotham,'Arial Black',Arial,sans-serif;font-weight:900;";
+  var T = 'role="presentation" cellpadding="0" cellspacing="0" border="0"';
   var label = brandProgramLabel_(prog);
-  var period = prog.start_date ? prettyDay_(prog.start_date) + ' – ' + prettyDay_(prog.end_date || '') : '';
-  var th = function (x, right) {
-    return '<th style="' + FONT + 'text-align:' + (right ? 'right' : 'left') + ';padding:6px 8px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + ';border-bottom:1px solid ' + LINE + '">' + x + '</th>';
+  var closedDay = prog.end_date ? prettyDay_(prog.end_date) : '';
+  var bar32 = '<table ' + T + '><tr><td width="32" height="3" bgcolor="' + INK + '" style="background:' + INK + ';width:32px;height:3px;font-size:0;line-height:0;">&nbsp;</td></tr></table>';
+  var panel = function (bg, pad, inner) {
+    return '<tr><td bgcolor="' + bg + '" style="background:' + bg + ';padding:' + pad + ';">' + inner + '</td></tr>';
   };
-  var td = function (x, right, bold) {
-    return '<td style="' + FONT + 'text-align:' + (right ? 'right' : 'left') + ';padding:6px 8px;font-size:13px;color:' + INK + ';font-weight:' + (bold ? '700' : '400') + ';border-bottom:1px solid #eef2f0">' + x + '</td>';
+  var tile = function (l, v, note, left) {
+    return '<td width="50%" valign="top" style="padding:' + (left ? '0 4px 8px 0' : '0 0 8px 4px') + ';"><table width="100%" ' + T + '><tr><td style="border:2px solid ' + INK + ';padding:14px 10px;">'
+      + '<div style="' + G + 'font-size:10px;letter-spacing:1.2px;">' + l + '</div>'
+      + '<div style="' + G + 'font-size:24px;line-height:1.1;padding:6px 0 4px;">' + v + '</div>'
+      + '<div style="font-size:12px;font-weight:500;">' + note + '</div></td></tr></table></td>';
   };
-  var blocks = order.map(function (s) {
+  var heading = function (h, sub) {
+    return bar32 + '<div style="' + G + 'font-size:22px;line-height:0.95;padding-top:16px;">' + h + '</div>'
+      + '<div style="font-size:13px;padding:4px 0 14px;">' + sub + '</div>';
+  };
+  // One list, every store in it: a store row (name, cards, subtotal), then its people.
+  var rows = [];
+  order.forEach(function (s, i) {
     var sub = byStore[s].reduce(function (n, x) { return n + x.amount; }, 0);
     var n = byStore[s].length;
-    return '<div style="margin:0 0 18px;page-break-inside:avoid">'
-      + '<div style="' + FONT + 'font-size:15px;font-weight:800;color:' + INK + ';border-bottom:2px solid ' + INK + ';padding:0 0 5px;margin:0 0 4px">'
-      + esc(pretty(s)) + '<span style="font-weight:400;font-size:12px;color:' + MUTE + '"> &middot; ' + n + ' card' + (n === 1 ? '' : 's')
-      + ' &middot; ' + esc(moneyStr_(sub)) + '</span></div>'
-      + '<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse"><tr>' + th('Budtender') + th('Card', 1) + '</tr>'
-      + byStore[s].map(function (x) { return '<tr>' + td(esc(x.name)) + td(esc(moneyStr_(x.amount)), true, true) + '</tr>'; }).join('')
-      + '</table></div>';
-  }).join('');
-  var closed = prog.end_date ? 'Program closed ' + esc(prettyDay_(prog.end_date)) + '. ' : '';
-  var stat = function (l, v) {
-    return '<td style="padding:0 24px 0 0;vertical-align:top">'
-      + '<div style="' + FONT + 'font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + '">' + l + '</div>'
-      + '<div style="' + FONT + 'font-size:22px;font-weight:800;color:' + INK + '">' + v + '</div></td>';
-  };
-  return '<div style="' + FONT + 'max-width:640px;color:' + INK + ';background:#fff">'
-    + '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-top:2px solid ' + INK + ';border-bottom:2px solid ' + INK + ';margin:0 0 14px"><tr>'
-    + '<td style="padding:14px 0"><img src="' + LOGO_ONLIGHT + '" alt="Green Cross" height="22" style="height:22px;width:auto;display:block;margin:0 0 10px">'
-    +   '<div style="' + FONT + 'font-size:16px;font-weight:800;color:' + INK + '">' + esc(label) + ' &mdash; gift cards to order</div>'
-    +   (period ? '<div style="' + FONT + 'font-size:12px;color:' + MUTE + '">' + esc(period) + '</div>' : '') + '</td>'
-    + '<td style="padding:14px 0;text-align:right;vertical-align:top">'
-    +   '<div style="' + FONT + 'font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + '">Total to load</div>'
-    +   '<div style="' + FONT + 'font-size:26px;font-weight:800;color:' + INK + '">' + esc(moneyStr_(list.total)) + '</div></td></tr></table>'
-    + '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px"><tr>'
-    +   stat('Cards to order', String(list.count)) + stat('Stores', String(order.length)) + '</tr></table>'
-    + '<p style="' + FONT + 'font-size:14px;line-height:1.55;color:' + INK + ';margin:0 0 16px">' + closed + 'Results are final. Order these for the budtenders who hit their number.</p>'
-    + (list.warning ? '<p style="' + FONT + 'font-size:13px;color:' + INK + ';border-left:4px solid #8a5a00;background:#fdf1d8;padding:10px 14px;margin:0 0 16px"><b>Check before buying:</b> ' + esc(list.warning) + '</p>' : '')
-    + blocks
-    + '<p style="' + FONT + 'font-size:13px;margin:4px 0 14px"><a href="' + MKT_APP_URL + '" style="color:' + INK + ';font-weight:700">Open in SPIFF</a></p>'
-    + '<p style="' + FONT + 'font-size:10.5px;color:' + MUTE + ';margin:14px 0 0">Sent automatically by SPIFF the first Monday after a program closes. Amounts come from the same list as Reports &rarr; Buy the gift cards. Source: ' + esc(list.source) + '.</p>'
-    + '</div>';
+    rows.push('<tr><td style="padding:' + (i ? '18px' : '12px') + ' 0 6px;' + G + 'font-size:12px;letter-spacing:1.2px;text-transform:uppercase;">' + esc(pretty(s)) + '</td>'
+      + '<td align="right" style="padding:' + (i ? '18px' : '12px') + ' 0 6px;font-size:12px;font-weight:600;color:' + DKGREEN + ';">' + n + ' card' + (n === 1 ? '' : 's') + ' &middot; ' + esc(moneyStr_(sub)) + '</td></tr>');
+    byStore[s].forEach(function (x) {
+      rows.push('<tr><td style="padding:10px 8px 10px 0;border-top:1px solid ' + GRAY + ';font-weight:600;">' + esc(x.name) + '</td>'
+        + '<td align="right" style="padding:10px 0;border-top:1px solid ' + GRAY + ';font-weight:700;">' + esc(moneyStr_(x.amount)) + '</td></tr>');
+    });
+  });
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<meta name="color-scheme" content="light only"><title>Gift cards to order</title></head>'
+    + '<body style="margin:0;padding:0;background:' + GRAY + ';">'
+    + '<table width="100%" ' + T + ' bgcolor="' + GRAY + '" style="background:' + GRAY + ';"><tr><td align="center" style="padding:0;">'
+    + '<table width="640" ' + T + ' style="width:100%;max-width:640px;font-family:\'Work Sans\',Helvetica,Arial,sans-serif;color:' + INK + ';">'
+    // Top bar: logo left, report name and date right.
+    + panel(INK, '22px 24px', '<table width="100%" ' + T + '><tr>'
+      + '<td align="left" valign="middle" width="40%"><img src="' + GX_MAIL_LOGO + '" width="164" height="20" alt="GREEN CROSS" style="display:block;border:0;width:164px;height:20px;color:' + GREEN + ';' + G + 'font-size:16px;"></td>'
+      + '<td align="right" valign="middle" style="' + G + 'font-size:13px;letter-spacing:1px;color:#ffffff;white-space:nowrap;">'
+      + '<div style="font-family:\'Work Sans\',Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:#ffffff;">SPIFF gift cards</div>'
+      + (closedDay ? '<div style="padding-top:4px;text-transform:uppercase;">' + esc(closedDay) + '</div>' : '') + '</td></tr></table>')
+    // Hero.
+    + panel(INK, '40px 24px 36px',
+        '<div style="' + G + 'font-size:12px;letter-spacing:1.8px;color:' + GREEN + ';text-transform:uppercase;">' + esc(label) + (closedDay ? ' &middot; closed ' + esc(closedDay) : '') + '</div>'
+      + '<div style="' + G + 'font-size:52px;line-height:0.95;color:#ffffff;padding-top:16px;">' + esc(moneyStr_(list.total)) + '.<br>' + list.count + ' CARD' + (list.count === 1 ? '' : 'S') + '.</div>'
+      + '<div style="font-size:17px;font-weight:600;line-height:1.4;color:#ffffff;padding-top:16px;">Results are final. Order these for the budtenders who hit their number.</div>')
+    // Tiles.
+    + panel('#ffffff', '24px 24px 8px', '<table width="100%" ' + T + '><tr>'
+      + tile('CARDS TO ORDER', String(list.count), 'one per budtender who earned', true)
+      + tile('TOTAL TO LOAD', esc(moneyStr_(list.total)), 'across ' + order.length + ' store' + (order.length === 1 ? '' : 's'), false)
+      + '</tr></table>')
+    // The list.
+    + panel('#ffffff', '24px 24px 28px', heading('BY STORE', 'Name and amount to load on each card')
+      + '<table width="100%" ' + T + ' style="font-size:14px;border-top:2px solid ' + INK + ';border-bottom:2px solid ' + INK + ';">' + rows.join('') + '</table>'
+      + '<div style="padding-top:20px;"><a href="' + MKT_APP_URL + '" style="display:inline-block;background:' + INK + ';color:#ffffff;text-decoration:none;' + G + 'font-size:12px;letter-spacing:1.2px;padding:12px 18px;">OPEN IN SPIFF</a></div>')
+    // Flags: only when the list carries a warning.
+    + (list.warning ? panel(GRAY, '32px 24px', heading('CHECK BEFORE BUYING', 'Something to confirm before the cards are ordered')
+      + '<table width="100%" ' + T + ' style="border-top:2px solid ' + INK + ';border-bottom:2px solid ' + INK + ';"><tr><td style="padding:10px 0;font-size:14px;font-weight:500;line-height:1.45;">' + esc(list.warning) + '</td></tr></table>') : '')
+    // Footer.
+    + panel(INK, '28px 24px 32px',
+        '<img src="' + GX_MAIL_LOGO + '" width="131" height="16" alt="GREEN CROSS" style="display:block;border:0;width:131px;height:16px;color:' + GREEN + ';' + G + 'font-size:12px;">'
+      + '<div style="font-size:11px;line-height:1.7;letter-spacing:0.6px;text-transform:uppercase;color:#ffffff;padding-top:14px;">'
+      + 'Green Cross SPIFF &middot; Sent the first Monday after a program closes<br>'
+      + 'Amounts from Reports &rarr; Buy the gift cards &middot; Source: ' + esc(list.source) + '<br>'
+      + 'Confidential: Green Cross admin team only</div>')
+    + '</table></td></tr></table></body></html>';
 }
 
 function giftMailText_(prog, list) {
