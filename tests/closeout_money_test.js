@@ -102,7 +102,7 @@ const DOC = G.load({
   real: ['reportHtml_', 'emailDraft_', 'giftCardList_', 'giftCardListFor_', 'buildReport_', 'measuredRowsFor_',
          'payoutFactsOf_', 'payoutModelOf_', 'payoutAfterGoal_', 'payoutRateOf_', 'moneyStr_', 'slug_',
          'friendlyName_', 'userKey_', 'scrubSecrets_', 'today_',
-         'brandPaperHtml_', 'gxMail_', 'unitLiftOf_', 'brandProgramLabel_', 'prettyDay_', 'brandPdfBlob_',
+         'brandPaperHtml_', 'unitLiftOf_', 'brandProgramLabel_', 'prettyDay_', 'brandPdfBlob_',
          'brandFromAddress_', 'sendBrandEmail_', 'brandSignatureHtml_',
          'storeSectionsOf_', 'storeBlockHtml_',
          'brandMailer_', 'callBrandMailer_', 'setBrandMailerWeb_'],

@@ -7117,7 +7117,8 @@ function storeSectionsOf_(prog, measured) {
 }
 
 /* THE GX EMAIL LOOK, as parts (Sky, 2026-12-07): the daily sales recap's style ("GC sales <day>: ..."),
-   shared by the store check-in sheets and the brand page. Black top bar with the logo image, black
+   used by the store check-in sheets. The brand page (brandPaperHtml_) deliberately KEEPS its own
+   plain look: Sky saw it in this style and said leave the vendor email alone. Black top bar with the logo image, black
    hero (green kicker, huge white headline, one plain sentence), square 2px-bordered tiles two to a
    row, 32x3 bar + Gotham section headings, lists between 2px black rules with #e8e8e8 row rules, black
    footer. One function returning the parts, so a test lifts ONE name. `doc` adds the page shell with
@@ -7771,6 +7772,8 @@ function brandPaperHtml_(p, measured, opts) {
   var f = payoutFactsOf_(p);
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
     return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var FONT = 'font-family:Helvetica,Arial,sans-serif;';
+  var INK = '#1a1f1d', MUTE = '#5a635f', LINE = '#d7dedb';
 
   var names = Object.create(null);
   try { (gxStores_() || []).forEach(function (x) { names[slug_(x.store_id)] = x.display_name || x.store_id; }); }
@@ -7801,12 +7804,53 @@ function brandPaperHtml_(p, measured, opts) {
   var period = p.start_date ? prettyDay_(p.start_date) + ' – ' + prettyDay_(p.end_date || '') : 'the program period';
   var label = brandProgramLabel_(p);
 
+  var stat = function (l, v, sub) {
+    return '<td style="padding:0 18px 0 0;vertical-align:top">'
+      + '<div style="' + FONT + 'font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + '">' + esc(l) + '</div>'
+      + '<div style="' + FONT + 'font-size:22px;font-weight:800;color:' + INK + '">' + esc(v) + '</div>'
+      + '<div style="' + FONT + 'font-size:11px;color:' + MUTE + '">' + esc(sub) + '</div></td>';
+  };
+  var th = function (x, right) {
+    return '<th style="' + FONT + 'text-align:' + (right ? 'right' : 'left') + ';padding:7px 9px;font-size:10px;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + ';border-bottom:1px solid ' + LINE + '">' + x + '</th>';
+  };
+  var td = function (x, right, bold, top) {
+    return '<td style="' + FONT + 'text-align:' + (right ? 'right' : 'left') + ';padding:7px 9px;font-size:13px;color:' + INK
+      + ';font-weight:' + (bold ? '700' : '400') + ';border-bottom:1px solid #eef2f0' + (top ? ';border-top:1px solid ' + INK : '') + '">' + x + '</td>';
+  };
   var dash = '—';
+  var body = stores.map(function (s) {
+    return '<tr>' + td(esc(s.name)) + td(BTS_PER_STORE, true) + td(s.before.toLocaleString(), true)
+      + td(s.goal.toLocaleString(), true) + td(s.sold == null ? dash : s.sold.toLocaleString(), true, true)
+      + td(s.hit == null ? dash : s.hit + ' / ' + BTS_PER_STORE, true) + '</tr>';
+  }).join('');
+  var total = '<tr>' + td('Total', false, true, true) + td(totalBts, true, true, true)
+    + td(before.toLocaleString(), true, true, true) + td(goal.toLocaleString(), true, true, true)
+    + td(sold.toLocaleString(), true, true, true) + td(f.earners + ' / ' + totalBts, true, true, true) + '</tr>';
 
   /* A MID-PROGRAM SNAPSHOT (opts.snapshot = {asOf}) is the same page with three honest changes: it
      says "progress", it carries its as-of time, and the money is "earned so far", not a credit
      being requested. */
   var snap = opts.snapshot || null;
+  var paper = '<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-top:2px solid ' + INK + ';border-bottom:2px solid ' + INK + ';margin:14px 0">'
+    + '<tr><td style="padding:14px 0"><img src="' + LOGO_ONLIGHT + '" alt="Green Cross" height="22" style="height:22px;width:auto;display:block;margin:0 0 10px">'
+    +   '<div style="' + FONT + 'font-size:16px;font-weight:800;color:' + INK + '">' + esc(label) + (snap ? ' — SPIFF progress' : ' — SPIFF results') + '</div>'
+    +   '<div style="' + FONT + 'font-size:12px;color:' + MUTE + '">Green Cross Cannabis Emporium · ' + esc(period) + '</div>'
+    +   (snap ? '<div style="' + FONT + 'font-size:12px;font-weight:700;color:' + INK + ';margin-top:4px">Progress as of ' + esc(snap.asOf || 'now') + ' — the program is still running</div>' : '')
+    +   '</td>'
+    + '<td style="padding:14px 0;text-align:right;vertical-align:top">'
+    +   '<div style="' + FONT + 'font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:' + MUTE + '">' + (snap ? 'Earned so far' : 'Credit requested') + '</div>'
+    +   '<div style="' + FONT + 'font-size:26px;font-weight:800;color:' + INK + '">' + esc(moneyStr_(owed)) + '</div></td></tr></table>'
+    + '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px"><tr>'
+    +   stat('Units sold', sold.toLocaleString(), goal ? (sold - goal >= 0 ? '+' : '') + (sold - goal).toLocaleString() + ' vs. goal' : '')
+    +   stat('Growth', growth, before ? 'vs. ' + before.toLocaleString() + ' before' : '')
+    +   stat('Added sell-through', moneyStr_(added), extra.toLocaleString() + ' extra units')
+    +   stat('Return on SPIFF', owed ? Math.round((net / owed) * 100) + '%' : dash, 'net ' + moneyStr_(net))
+    + '</tr></table>'
+    + (stores.length
+        ? '<table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;margin:0 0 16px"><tr>'
+          + th('Store') + th('BTs', 1) + th('Before', 1) + th('Goal', 1) + th('Sold', 1) + th('Hit', 1) + '</tr>'
+          + body + total + '</table>'
+        : '');
 
   /* The lift line: chain total always (when usable), plus per-store only where that store has both a
      baseline and a measured figure. Store NAMES only — no budtender names reach this page. */
@@ -7815,46 +7859,19 @@ function brandPaperHtml_(p, measured, opts) {
     var l = (s.sold == null) ? null : unitLiftOf_(s.sold, s.before);
     return l ? esc(s.name) + ' ' + esc(l.short) : '';
   }).filter(Boolean) : [];
+  var liftHtml = lift
+    ? '<p style="' + FONT + 'font-size:14px;font-weight:700;color:' + INK + ';margin:0 0 ' + (liftParts.length ? '4' : '16') + 'px">' + esc(lift.line) + '</p>'
+      + (liftParts.length ? '<p style="' + FONT + 'font-size:12px;color:' + MUTE + ';margin:0 0 16px">By store: ' + liftParts.join(' · ') + '</p>' : '')
+    : '';
+  paper += liftHtml;
 
-  /* THE PAGE, in the GX email look (gxMail_, Sky 2026-12-07). Same numbers as before; only the
-     layout moved. A snapshot says "progress" and its as-of time, never "results". */
-  var M = gxMail_();
-  var endDay = p.end_date ? prettyDay_(p.end_date) : '';
-  var growthHead = (before && extra !== 0) ? (extra > 0 ? 'Up ' : 'Down ') + Math.abs(Math.round((extra / before) * 100)) + '%.' : (snap ? 'So far.' : 'Sold.');
-  var paper = M.card(
-      M.topBar(snap ? 'SPIFF progress' : 'SPIFF results', esc(endDay))
-    + M.hero(snap ? 'Progress as of ' + esc(snap.asOf || 'now') + ' &middot; the program is still running'
-                  : 'Final results &middot; ' + esc(period),
-             esc(sold.toLocaleString()) + ' units.<br>' + esc(growthHead),
-             '<b>' + esc(label) + '</b>, ' + esc(period) + '.' + (lift ? ' ' + esc(lift.line) : ''))
-    + M.tiles([
-        [snap ? 'Earned so far' : 'Credit requested', esc(moneyStr_(owed)), snap ? 'paid to budtenders so far' : 'against our next order'],
-        ['Units sold', esc(sold.toLocaleString()), goal ? (sold - goal >= 0 ? '+' : '') + (sold - goal).toLocaleString() + ' vs. goal' : ''],
-        ['Growth', esc(growth), before ? 'vs. ' + before.toLocaleString() + ' before' : ''],
-        ['Added sell-through', esc(moneyStr_(added)), extra.toLocaleString() + ' extra units'],
-        ['Return on SPIFF', owed ? Math.round((net / owed) * 100) + '%' : dash, 'net ' + esc(moneyStr_(net))],
-        ['Budtenders who hit', f.earners + ' / ' + totalBts, 'across ' + stores.length + ' store' + (stores.length === 1 ? '' : 's')]
-      ])
-    + (stores.length
-        ? M.panel('#ffffff', '24px 24px 28px', M.heading('By store', 'Budtenders, units in the period before, goal, sold, and how many hit')
-            + M.list(['Store', 'BTs', 'Before', 'Goal', 'Sold', 'Hit'],
-                stores.map(function (s) {
-                  return [esc(s.name), BTS_PER_STORE, s.before.toLocaleString(), s.goal.toLocaleString(),
-                          s.sold == null ? dash : s.sold.toLocaleString(), s.hit == null ? dash : s.hit + ' / ' + BTS_PER_STORE];
-                }).concat([['Total', totalBts, before.toLocaleString(), goal.toLocaleString(), sold.toLocaleString(), f.earners + ' / ' + totalBts]]),
-                true)
-            + (liftParts.length ? '<div style="font-size:12px;line-height:1.45;padding-top:10px;">By store: ' + liftParts.join(' · ') + '</div>' : ''))
-        : '')
-    + M.footer(['Green Cross Cannabis Emporium &middot; SPIFF ' + (snap ? 'progress' : 'results'),
-                'Units from Dutchie sales, store by store']));
-
-  var P = '<p style="' + M.BODY + 'font-size:14px;line-height:1.55;color:' + M.INK + ';margin:0 0 12px">';
+  var P = '<p style="' + FONT + 'font-size:14px;line-height:1.55;color:' + INK + ';margin:0 0 12px">';
   var html = opts.greeting === undefined
-    ? paper
-    : '<div style="' + M.BODY + 'max-width:640px;color:' + M.INK + ';text-align:left">'
+    ? '<div style="' + FONT + 'max-width:640px;color:' + INK + '">' + paper + '</div>'
+    : '<div style="' + FONT + 'max-width:640px;color:' + INK + '">'
       + P + 'Hi' + (opts.greeting ? ' ' + esc(opts.greeting) : '') + ',</p>'
       + P + 'Here are the final numbers for the ' + esc(label) + ' SPIFF, ' + esc(period) + '. The full report is attached.</p>'
-      + '<div style="margin:16px 0">' + paper + '</div>'
+      + paper
       + P + 'Please apply ' + esc(moneyStr_(owed)) + ' as a credit against our next order.</p>'
       + P + 'Thanks for supporting the team —</p>'
       + brandSignatureHtml_() + '</div>';
@@ -8074,9 +8091,7 @@ function sendBrandEmail_(p) {
 
     var measured = measuredRowsFor_(prog);
     var pdf  = brandPdfBlob_(prog, measured);
-    // Full page shell (color-scheme "light only") so a dark-mode mail app does not invert the page.
-    var html = gxMail_().doc(brandPaperHtml_(prog, measured, { greeting: String(p.first_name || '').trim(), closing: 'Tawny' }),
-                             subject, '#ffffff');
+    var html = brandPaperHtml_(prog, measured, { greeting: String(p.first_name || '').trim(), closing: 'Tawny' });
     var text = emailDraft_({ id: prog.program_id }).body;
     /* Tawny's own mailer (see TAWNY'S MAILER below) is the ONLY path. A failure is reported, never
        retried some other way. */
