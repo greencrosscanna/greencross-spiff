@@ -248,12 +248,19 @@
   /* A file in the brand's vendor folder NAMED for a logo slot fills that slot by itself (Sky,
      2026-11-05: "create images and name them correctly and they'll automatically be connected").
      "Logo Wide" → the wide logo, "Logo Square" (or just "Logo") → the square one; case, spaces,
-     dashes, the brand's name and the file type are ignored, so "Gron - Logo Wide.png" counts. */
+     dashes, the brand's name and the file type are ignored, so "Gron - Logo Wide.png" counts.
+     The front of the brand's name counts too (Sky, 2026-12-07): "Meraki - Logo Wide" fills Meraki
+     Gardens' slot. Whatever comes before the slot words must be the START of the brand's name, so
+     another brand's file in the folder never matches. A bare "Logo" counts only with the brand's
+     whole name or nothing in front: "Meraki Logo.png" is usually a wordmark, not a square mark. */
+  var LOGO_SLOTS = [['logowide', 'logo_wide'], ['widelogo', 'logo_wide'], ['logosquare', 'logo'], ['squarelogo', 'logo']];
   function logoSlotOf(fileName, brand) {
     var f = fold(String(fileName || '').replace(/\.[a-z0-9]+$/i, '')), b = fold(brand);
-    if (b && f.indexOf(b) === 0) f = f.slice(b.length);
-    if (f === 'logowide' || f === 'widelogo') return 'logo_wide';
-    if (f === 'logosquare' || f === 'squarelogo' || f === 'logo') return 'logo';
+    for (var i = 0; i < LOGO_SLOTS.length; i++) {
+      var w = LOGO_SLOTS[i][0], head = f.slice(0, f.length - w.length);
+      if (f.length >= w.length && f.slice(-w.length) === w && (!head || (b && b.indexOf(head) === 0))) return LOGO_SLOTS[i][1];
+    }
+    if (f === 'logo' || (b && f === b + 'logo')) return 'logo';
     return '';
   }
   /* Bring a Drive file into Wix Media and answer its wix:image value. Wix often needs longer than GX
@@ -467,6 +474,11 @@
         if (name === 'pick') {
           try { S.media = await ctx.call('brandImages', { brand: cur.brand || '' }); }
           catch (e2) { S.media = { ok: false, error: String((e2 && e2.message) || e2) }; }
+          /* Pick on an EMPTY slot fills every empty slot from files named for it (Sky, 2026-12-07:
+             the card made him choose by hand what the vendor day popup fills by itself). A filled
+             slot's Pick still lists the folder, so a named file never stops a different choice. */
+          var named = !cur[S.mediaFor.which] && S.media && S.media.ok ? namedLogos(S.media.files, cur.brand) : {};
+          if (Object.keys(named).length) return fillNamed(named, cur, S.mediaFor.uid, ctx);
           return ctx.repaint();
         }
         return;
@@ -504,6 +516,24 @@
         return ctx.repaint();
       }
     } catch (e) { S.err = String((e && e.message) || e); ctx.repaint(); }
+  }
+
+  /* The card's half of the auto-fill: import each named file into its empty slot, then leave the
+     brand unsaved, like a hand pick. Approval stays a person's Save with Approved on. */
+  async function fillNamed(named, cur, uid, ctx) {
+    var got = [], into = byUid(uid);
+    S.mediaFor = null;
+    for (var slot in named) {
+      if (cur[slot]) continue;
+      S.msg = 'Found ' + named[slot].name + '. Bringing it into Wix; this can take up to a minute…';
+      ctx.repaint();
+      try { cur[slot] = await importLogo(ctx, named[slot].url, slot, cur.brand); got.push(named[slot].name); }
+      catch (e) { S.err = 'Found ' + named[slot].name + ' but could not bring it in: ' + String((e && e.message) || e); }
+    }
+    if (into) Object.assign(into, cur);
+    S.msg = got.length ? 'Filled in ' + got.join(' and ') + ' from the vendor folder. Save the brand to keep '
+      + (got.length > 1 ? 'them' : 'it') + '.' : '';
+    return ctx.repaint();
   }
 
   /* Whatever button started an engine call shows it is working and takes no second click until the

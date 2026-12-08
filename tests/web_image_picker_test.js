@@ -122,6 +122,13 @@ console.log('\n1b. a brand\'s logo is picked from its own vendor folder');
      slot('Logo Wide.png') === 'logo_wide' && slot('logo-square.jpg') === 'logo' && slot('logo.svg') === 'logo' && slot('Wide Logo.PNG') === 'logo_wide');
   ok('  …with the brand\'s name in front, in any spelling', slot('Gron - Logo Wide.png') === 'logo_wide' && slot('GRÖN_logo_square.png') === 'logo');
   ok('  …anything else is not a logo slot', slot('Gron_Pearls_Week_1200.png') === '' && slot('logo-old.png') === '' && slot('banner wide.png') === '');
+  ok('  …the front of a longer brand name counts (Sky, 2026-12-07: "Meraki - Logo Wide" for Meraki Gardens)',
+     slot('Meraki - Logo Wide.png', 'Meraki Gardens') === 'logo_wide' && slot('Meraki Logo Square.png', 'Meraki Gardens') === 'logo'
+     && slot('Meraki Gardens - Logo Wide.png', 'Meraki Gardens') === 'logo_wide');
+  ok('  …but another brand\'s name in front never matches', slot('Wyld - Logo Wide.png', 'Meraki Gardens') === ''
+     && slot('Gardens - Logo Square.png', 'Meraki Gardens') === '');
+  ok('  …and a bare "Logo" needs the whole name, so a wordmark called "Meraki Logo.png" is left alone',
+     slot('Meraki Logo.png', 'Meraki Gardens') === '' && slot('Meraki Gardens Logo.png', 'Meraki Gardens') === 'logo');
   const picked = SITE.namedLogos([
     { name: 'Logo Wide.png', url: 'w1', problem: '' }, { name: 'logo wide.png', url: 'w2', problem: '' },
     { name: 'Logo Square.png', url: 's-bad', problem: 'is over 500 KB' }, { name: 'logo.png', url: 's-ok', problem: '' }], 'Grön');
@@ -200,8 +207,8 @@ ok('the status route is wired, is not secret-only, and is not hedged', /case 'si
    && !/siteLogoStatus/.test(fs.readFileSync(path.join(__dirname, '..', 'spiff.js'), 'utf8').match(/var ENGINE_HEDGE_READS = \{[^}]*\}/)[0]));
 {
   const site = fs.readFileSync(path.join(__dirname, '..', 'site.js'), 'utf8');
-  ok('SOURCE-SHAPED: every logo import on the screen waits out a pending answer (Pick, a pasted link, the auto-fill)',
-     (site.match(/await importLogo\(ctx,/g) || []).length === 3 && (site.match(/ctx\.call\('siteImportLogo'/g) || []).length === 1
+  ok('SOURCE-SHAPED: every logo import on the screen waits out a pending answer (Pick, a pasted link, both auto-fills)',
+     (site.match(/await importLogo\(ctx,/g) || []).length === 4 && (site.match(/ctx\.call\('siteImportLogo'/g) || []).length === 1
      && /async function importLogo[^]{0,500}siteLogoStatus/.test(site));
 }
 ok('the brand logo route is wired, and is not secret-only', /case 'brandImages':\s+out = brandImages_\(p\)/.test(G.GS)
