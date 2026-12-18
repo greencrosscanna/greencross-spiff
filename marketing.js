@@ -128,7 +128,7 @@
       list: { kind: 'date', label: 'Post dates', add: '+ Add a post date' },
       c: 'No health claims, nothing that appeals to minors, and each platform’s cannabis rules.',
       k: [['social.media', 'DIR', 'Receive vendor media, handles and tags', 's', -10],
-          ['social.draft', 'DIR', 'Draft posts and get vendor approval', 's', -5],
+          ['social.draft', 'DIR', 'Draft posts', 's', -5],
           ['social.publish', 'DIR', 'Publish posts', 's', 0, { byDate: 1 }],
           ['social.links', 'DIR', 'Tag vendor in posts', 'e', 2]] },
     ecom: { t: 'Online menu feature', s: 'Featured placement on the online menu', sec: 'mkt',
